@@ -1,0 +1,432 @@
+{% extends "base.html" %}
+{% set r_title = loc(room, "title") %}
+{% set r_desc = loc(room, "description") %}
+{% block title %}{{ r_title }} — StayLine{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div style="margin-bottom:18px;font-size:13px;color:var(--muted);">
+      <a href="/rooms">← {{ t.catalog_title }}</a> / <span>{{ r_title }}</span>
+    </div>
+
+    <div class="detail-grid">
+      <div>
+        <div class="card" style="margin-bottom:24px;">
+          {% set gallery_imgs = room.all_images %}
+          <div class="room-gallery" data-gallery-images='{{ gallery_imgs | tojson }}'>
+            <div class="gallery-stage">
+              <img
+                id="gallery-main-img"
+                src="{{ gallery_imgs[0] if gallery_imgs else room.image_url }}"
+                alt="{{ r_title }}"
+                class="gallery-main-img"
+                onclick="openGalleryLightbox()"
+              >
+              {% if gallery_imgs|length > 1 %}
+              <button type="button" class="gallery-nav gallery-prev" onclick="shiftRoomGallery(-1)" aria-label="Previous photo">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <button type="button" class="gallery-nav gallery-next" onclick="shiftRoomGallery(1)" aria-label="Next photo">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              {% endif %}
+              <div class="gallery-stage-badges">
+                <span class="gallery-counter" id="gallery-counter">1 / {{ gallery_imgs|length if gallery_imgs else 1 }}</span>
+                <button type="button" class="gallery-expand-btn" onclick="openGalleryLightbox()" title="{{ t.open_fullscreen }}">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                </button>
+              </div>
+            </div>
+            {% if gallery_imgs|length > 1 %}
+            <div class="gallery-thumbs" id="gallery-thumbs">
+              {% for img_src in gallery_imgs %}
+              <button
+                type="button"
+                class="gallery-thumb {% if loop.first %}active{% endif %}"
+                onclick="selectRoomGalleryImage({{ loop.index0 }})"
+                aria-label="Photo {{ loop.index }}"
+              >
+                <img src="{{ img_src }}" alt="{{ r_title }} #{{ loop.index }}">
+              </button>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          <div class="card-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+              <div>
+                <span style="font-size:12px;font-weight:600;color:var(--accent);text-transform:uppercase;">{{ loc(room.category, "name") if room.category else "" }} • {{ t.room_num_prefix }}{{ room.room_number }}</span>
+                <h1 style="font-size:28px;color:var(--navy);margin-top:4px;">{{ r_title }}</h1>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleFavorite({{ room.id }}, this, true)">
+                {% if room.id in favorite_ids %}{{ t.in_favorites }}{% else %}{{ t.add_to_favorites }}{% endif %}
+              </button>
+            </div>
+
+            <div class="room-meta" style="margin:16px 0;">
+              <span>{{ t.capacity_prefix }} {{ room.capacity }} {{ t.guests_short }}</span>
+              <span>{{ t.area_prefix }} {{ room.area_sqm }} {{ t.sqm_unit }}</span>
+              <span>{{ t.floor_label }}: {{ room.floor }}</span>
+              <span>{{ t.bed_prefix }} {{ loc(room, "bed_type") }}</span>
+              <span>{{ t.view_prefix }} {{ loc(room, "view_type") }}</span>
+            </div>
+
+            <p style="margin-bottom:20px;color:var(--text);">{{ r_desc }}</p>
+
+            <h3 style="font-size:16px;color:var(--navy);margin-bottom:10px;">{{ t.room_amenities }}</h3>
+            <div style="margin-bottom:20px;">
+              {% for am in room.amenities_list %}
+                <span class="amenity-chip">{{ loc_amenity(am) }}</span>
+              {% endfor %}
+            </div>
+
+            <h3 style="font-size:16px;color:var(--navy);margin-bottom:10px;">{{ t.booked_dates_title }}</h3>
+            {% if booked_ranges %}
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                {% for rng in booked_ranges %}
+                  <span class="status-pill status-cancelled">{{ rng.check_in }} — {{ rng.check_out }}</span>
+                {% endfor %}
+              </div>
+            {% else %}
+              <p style="font-size:13px;color:var(--success);">{{ t.dates_free }}</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Rating Summary Widget -->
+        <div class="rating-summary-stack">
+          <div class="rating-card">
+            <div class="rating-overview-row">
+              <div class="rating-big-number">{{ "%.1f"|format(rating_summary.average_rating) }}</div>
+              <div class="rating-stars-meta">
+                <div class="stars-display" aria-label="{{ t.rating_label }} {{ rating_summary.average_rating }} / 5">
+                  <div class="stars-base">
+                    {% for _ in range(5) %}
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                    {% endfor %}
+                  </div>
+                  <div class="stars-fill" style="width: {{ (rating_summary.average_rating / 5.0) * 100 }}%;">
+                    {% for _ in range(5) %}
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                    {% endfor %}
+                  </div>
+                </div>
+                <div class="rating-count-text">{{ rating_summary.reviews_label }}</div>
+              </div>
+            </div>
+
+            <div class="rating-divider"></div>
+
+            <button type="button" class="rating-info-trigger" id="rating-info-toggle" aria-expanded="false">
+              <span class="rating-info-left">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>{{ t.how_rating_works }}</span>
+              </span>
+              <svg class="rating-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+
+            <div class="rating-info-body" id="rating-info-body" style="display:none;">
+              {{ t.rating_explanation }}
+            </div>
+          </div>
+
+          <div class="rating-card">
+            <h3 class="rating-card-title">{{ t.guests_rated }}</h3>
+            <div class="criteria-grid">
+              {% for c in rating_summary.criteria %}
+              <div class="criterion-item">
+                <div class="criterion-name">{{ c.label }}</div>
+                <div class="criterion-bar-track">
+                  {% if c.reviews_count == 0 %}
+                    <div class="criterion-bar-empty"></div>
+                  {% elif c.percent >= 100 %}
+                    <div class="criterion-bar-pos" style="width: 100%;"></div>
+                  {% elif c.percent <= 0 %}
+                    <div class="criterion-bar-neg" style="width: 100%;"></div>
+                  {% else %}
+                    <div class="criterion-bar-pos" style="width: {{ c.percent }}%;"></div>
+                    <div class="criterion-bar-neg" style="width: {{ 100 - c.percent }}%;"></div>
+                  {% endif %}
+                </div>
+                <div class="criterion-sub">
+                  <span>{{ c.reviews_label }}</span>
+                  {% if c.reviews_count > 0 %}
+                    <span>•</span>
+                    <span class="criterion-pct {% if c.percent >= 70 %}pct-good{% elif c.percent >= 50 %}pct-mid{% else %}pct-low{% endif %}">{{ c.percent }}%</span>
+                  {% else %}
+                    <span>• {{ t.no_ratings_yet }}</span>
+                  {% endif %}
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Reviews Form & List -->
+        <div class="card" style="padding:24px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+            <h2 style="font-size:20px;color:var(--navy);">{{ t.reviews }} ({{ room.reviews_count }})</h2>
+          </div>
+
+          {% if user %}
+          <form id="review-form" data-room-id="{{ room.id }}" class="review-compose-box">
+            <div class="field-group" style="margin-bottom:14px;">
+              <label>{{ t.overall_score }}</label>
+              <div class="star-picker" data-target="review_rating">
+                {% for s in range(1, 6) %}
+                  <button type="button" class="star-pick-btn active" data-val="{{ s }}" aria-label="{{ s }} / 5">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                  </button>
+                {% endfor %}
+                <span class="star-picker-label" id="review_rating_label">5 / 5</span>
+              </div>
+              <input type="hidden" id="review_rating" value="5">
+            </div>
+
+            <div class="criteria-inputs-grid">
+              <div class="field-group">
+                <label>{{ tr("criteria.cleanliness") }}</label>
+                <select id="review_cleanliness" class="form-control">
+                  <option value="5" selected>{{ t.rating_5 }}</option>
+                  <option value="4">{{ t.rating_4 }}</option>
+                  <option value="3">{{ t.rating_3 }}</option>
+                  <option value="2">{{ t.rating_2 }}</option>
+                  <option value="1">{{ t.rating_1 }}</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label>{{ tr("criteria.comfort") }}</label>
+                <select id="review_comfort" class="form-control">
+                  <option value="5" selected>{{ t.rating_5 }}</option>
+                  <option value="4">{{ t.rating_4 }}</option>
+                  <option value="3">{{ t.rating_3 }}</option>
+                  <option value="2">{{ t.rating_2 }}</option>
+                  <option value="1">{{ t.rating_1 }}</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label>{{ tr("criteria.service") }}</label>
+                <select id="review_service" class="form-control">
+                  <option value="5" selected>{{ t.rating_5 }}</option>
+                  <option value="4">{{ t.rating_4 }}</option>
+                  <option value="3">{{ t.rating_3 }}</option>
+                  <option value="2">{{ t.rating_2 }}</option>
+                  <option value="1">{{ t.rating_1 }}</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label>{{ tr("criteria.location") }}</label>
+                <select id="review_location" class="form-control">
+                  <option value="5" selected>{{ t.rating_5 }}</option>
+                  <option value="4">{{ t.rating_4 }}</option>
+                  <option value="3">{{ t.rating_3 }}</option>
+                  <option value="2">{{ t.rating_2 }}</option>
+                  <option value="1">{{ t.rating_1 }}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-group" style="margin-bottom:14px;">
+              <label>{{ t.comment_label }}</label>
+              <textarea id="review_comment" class="form-control" rows="3" required minlength="5" placeholder="{{ t.comment_ph }}"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">{{ t.leave_review }}</button>
+          </form>
+          {% else %}
+            <div class="alert alert-info">{{ t.login_to_review_prefix }} <a href="/login?next=/rooms/{{ room.id }}" style="text-decoration:underline;font-weight:600;">{{ t.login_to_review_link }}</a>.</div>
+          {% endif %}
+
+          {% if reviews %}
+            {% for rev in reviews %}
+              <article class="review-entry">
+                <div class="review-entry-head">
+                  <div>
+                    <strong style="color:var(--navy);">{{ rev.user.full_name if rev.user else t.th_guest }}</strong>
+                    <span class="review-date">
+                      {{ rev.created_at.strftime("%d.%m.%Y") }}
+                      {% if rev.updated_at %}<em class="review-edited-tag">{{ t.edited_tag }}</em>{% endif %}
+                    </span>
+                  </div>
+                  <div class="review-entry-actions">
+                    <span class="review-score-badge">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+                      {{ rev.rating }}.0
+                    </span>
+                    {% if user and (user.id == rev.user_id or user.role == 'admin') %}
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-xs"
+                        onclick="openEditReviewModal(this)"
+                        data-review-id="{{ rev.id }}"
+                        data-rating="{{ rev.rating }}"
+                        data-cleanliness="{{ rev.cleanliness_rating or rev.rating }}"
+                        data-comfort="{{ rev.comfort_rating or rev.rating }}"
+                        data-service="{{ rev.service_rating or rev.rating }}"
+                        data-location="{{ rev.location_rating or rev.rating }}"
+                        data-comment="{{ rev.comment|e }}"
+                      >{{ t.edit_btn }}</button>
+                      <button type="button" class="btn btn-danger btn-xs" onclick="deleteReviewItem({{ rev.id }})">{{ t.delete_btn }}</button>
+                    {% endif %}
+                  </div>
+                </div>
+
+                <div class="review-sub-pills">
+                  <span>{{ tr("criteria.cleanliness") }}: <b>{{ rev.cleanliness_rating or rev.rating }}/5</b></span>
+                  <span>{{ tr("criteria.comfort") }}: <b>{{ rev.comfort_rating or rev.rating }}/5</b></span>
+                  <span>{{ tr("criteria.service") }}: <b>{{ rev.service_rating or rev.rating }}/5</b></span>
+                  <span>{{ tr("criteria.location") }}: <b>{{ rev.location_rating or rev.rating }}/5</b></span>
+                </div>
+
+                <p style="font-size:14px;color:var(--text);margin-top:8px;">{{ rev.comment }}</p>
+              </article>
+            {% endfor %}
+          {% else %}
+            <p style="color:var(--muted);font-size:14px;">{{ t.no_reviews_yet }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Dynamic Booking Calculator Widget -->
+      <aside class="booking-widget">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px;">
+          <div class="price-tag" style="font-size:24px;">{{ "{:,.0f}".format(room.price_per_night).replace(",", " ") }} ₸</div>
+          <span style="font-size:13px;color:var(--muted);">{{ t.per_night }}</span>
+        </div>
+
+        <div id="booking-form-error" class="alert alert-danger" style="display:none;"></div>
+
+        <form id="booking-add-form" data-room-id="{{ room.id }}" data-price="{{ room.price_per_night }}">
+          <div class="field-group" style="margin-bottom:12px;">
+            <label>{{ t.check_in }}</label>
+            <input type="date" id="check_in" class="form-control" min="{{ today }}" value="{{ tomorrow }}" required>
+          </div>
+          <div class="field-group" style="margin-bottom:12px;">
+            <label>{{ t.check_out }}</label>
+            <input type="date" id="check_out" class="form-control" min="{{ tomorrow }}" value="{{ default_checkout }}" required>
+          </div>
+          <div class="field-group" style="margin-bottom:14px;">
+            <label>{{ t.guests }} ({{ t.max_short }} {{ room.capacity }})</label>
+            <input type="number" id="guests_count" class="form-control" min="1" max="{{ room.capacity }}" value="1" required>
+          </div>
+
+          <div style="margin-bottom:14px;font-size:13px;">
+            <div style="font-weight:600;color:var(--navy);margin-bottom:8px;">{{ t.extra_options }}</div>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer;">
+              <input type="checkbox" id="include_breakfast"> {{ t.opt_breakfast }}
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:pointer;">
+              <input type="checkbox" id="include_transfer"> {{ t.opt_transfer }}
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" id="include_late_checkout"> {{ t.opt_late_checkout }}
+            </label>
+          </div>
+
+          <div class="price-breakdown">
+            <div class="price-row"><span>{{ t.duration_label }}</span><span id="calc-nights">2</span></div>
+            <div class="price-row"><span>{{ t.stay_price_label }}</span><span id="calc-base">0 ₸</span></div>
+            <div class="price-row"><span>{{ t.extras_price_label }}</span><span id="calc-extras">0 ₸</span></div>
+            <div class="price-row total"><span>{{ t.total_label }}</span><span id="calc-total">0 ₸</span></div>
+          </div>
+
+          <button type="submit" class="btn btn-accent" style="width:100%;">{{ t.book_now }}</button>
+        </form>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- Edit Review Modal -->
+<div class="modal-backdrop" id="edit-review-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="edit-review-title">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 id="edit-review-title">{{ t.edit_review_title }}</h3>
+      <button type="button" class="modal-close" onclick="closeModal('edit-review-modal')" aria-label="Close">&times;</button>
+    </div>
+    <form id="edit-review-form">
+      <input type="hidden" id="edit_review_id">
+      <div class="field-group" style="margin-bottom:14px;">
+        <label>{{ t.overall_short }}</label>
+        <div class="star-picker" data-target="edit_review_rating">
+          {% for s in range(1, 6) %}
+            <button type="button" class="star-pick-btn" data-val="{{ s }}" aria-label="{{ s }} / 5">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+            </button>
+          {% endfor %}
+          <span class="star-picker-label" id="edit_review_rating_label">5 / 5</span>
+        </div>
+        <input type="hidden" id="edit_review_rating" value="5">
+      </div>
+
+      <div class="criteria-inputs-grid">
+        <div class="field-group">
+          <label>{{ tr("criteria.cleanliness") }}</label>
+          <select id="edit_review_cleanliness" class="form-control">
+            <option value="5">{{ t.rating_5 }}</option>
+            <option value="4">{{ t.rating_4 }}</option>
+            <option value="3">{{ t.rating_3 }}</option>
+            <option value="2">{{ t.rating_2 }}</option>
+            <option value="1">{{ t.rating_1 }}</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>{{ tr("criteria.comfort") }}</label>
+          <select id="edit_review_comfort" class="form-control">
+            <option value="5">{{ t.rating_5 }}</option>
+            <option value="4">{{ t.rating_4 }}</option>
+            <option value="3">{{ t.rating_3 }}</option>
+            <option value="2">{{ t.rating_2 }}</option>
+            <option value="1">{{ t.rating_1 }}</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>{{ tr("criteria.service") }}</label>
+          <select id="edit_review_service" class="form-control">
+            <option value="5">{{ t.rating_5 }}</option>
+            <option value="4">{{ t.rating_4 }}</option>
+            <option value="3">{{ t.rating_3 }}</option>
+            <option value="2">{{ t.rating_2 }}</option>
+            <option value="1">{{ t.rating_1 }}</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>{{ tr("criteria.location") }}</label>
+          <select id="edit_review_location" class="form-control">
+            <option value="5">{{ t.rating_5 }}</option>
+            <option value="4">{{ t.rating_4 }}</option>
+            <option value="3">{{ t.rating_3 }}</option>
+            <option value="2">{{ t.rating_2 }}</option>
+            <option value="1">{{ t.rating_1 }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group" style="margin-bottom:16px;">
+        <label>{{ t.comment_label }}</label>
+        <textarea id="edit_review_comment" class="form-control" rows="4" required minlength="5"></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('edit-review-modal')">{{ t.cancel_btn }}</button>
+        <button type="submit" class="btn btn-primary btn-sm">{{ t.save_changes }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Fullscreen Photo Lightbox -->
+<div class="lightbox-backdrop" id="gallery-lightbox" style="display:none;" role="dialog" aria-modal="true">
+  <button type="button" class="lightbox-close" onclick="closeGalleryLightbox()" aria-label="Close">&times;</button>
+  <button type="button" class="lightbox-nav lightbox-prev" onclick="shiftRoomGallery(-1)" aria-label="Previous">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+  <div class="lightbox-inner">
+    <img id="lightbox-img" src="" alt="{{ r_title }}">
+    <div class="lightbox-caption" id="lightbox-caption"></div>
+  </div>
+  <button type="button" class="lightbox-nav lightbox-next" onclick="shiftRoomGallery(1)" aria-label="Next">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+</div>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ t.voucher_title }} {{ booking.booking_code }} — StayLine{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container" style="max-width:820px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;" class="no-print">
+      <a href="/account" class="btn btn-outline btn-sm">{{ t.back_to_account }}</a>
+      <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">{{ t.print_pdf }}</button>
+    </div>
+
+    <div class="card" style="padding:36px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--navy);padding-bottom:18px;margin-bottom:22px;">
+        <div>
+          <img src="/static/img/logo.svg" alt="StayLine" height="34" style="margin-bottom:8px;">
+          <div style="font-size:13px;color:var(--muted);">{{ t.voucher_subtitle }}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-family:Consolas,monospace;font-size:20px;font-weight:700;color:var(--navy);">{{ booking.booking_code }}</div>
+          <span class="status-pill status-{{ booking.status }}" style="margin-top:6px;">{{ loc_status(booking.status) }}</span>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:24px;font-size:14px;">
+        <div>
+          <div style="color:var(--muted);font-size:12px;text-transform:uppercase;">{{ t.guest_details }}</div>
+          <div style="font-weight:700;margin-top:4px;">{{ booking.guest_name }}</div>
+          <div>{{ booking.guest_email }}</div>
+          <div>{{ booking.guest_phone }}</div>
+        </div>
+        <div>
+          <div style="color:var(--muted);font-size:12px;text-transform:uppercase;">{{ t.booking_date }}</div>
+          <div style="font-weight:700;margin-top:4px;">{{ booking.created_at.strftime("%d.%m.%Y %H:%M") }}</div>
+          {% if booking.special_requests %}
+            <div style="margin-top:8px;color:var(--muted);">{{ t.requests_prefix }} {{ booking.special_requests }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom:20px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t.th_room }}</th>
+              <th>{{ t.th_dates }}</th>
+              <th>{{ t.th_nights }}</th>
+              <th>{{ t.th_guests }}</th>
+              <th>{{ t.th_amount }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in booking.items %}
+            <tr>
+              <td><strong>{{ loc(item.room, "title") if item.room else '-' }}</strong> (№{{ item.room.room_number if item.room else '-' }})</td>
+              <td>{{ item.check_in }} — {{ item.check_out }}</td>
+              <td>{{ item.nights }}</td>
+              <td>{{ item.guests_count }}</td>
+              <td>{{ "{:,.0f}".format(item.line_total).replace(",", " ") }} ₸</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div style="max-width:320px;margin-left:auto;font-size:14px;">
+        <div class="price-row"><span>{{ t.subtotal_colon }}</span><span>{{ "{:,.0f}".format(booking.subtotal_price).replace(",", " ") }} ₸</span></div>
+        {% if booking.discount_amount > 0 %}
+        <div class="price-row" style="color:var(--success);"><span>{{ t.discount_word }} ({{ booking.promo_code_used }}):</span><span>−{{ "{:,.0f}".format(booking.discount_amount).replace(",", " ") }} ₸</span></div>
+        {% endif %}
+        <div class="price-row total"><span>{{ t.total_to_pay_colon }}</span><span>{{ "{:,.0f}".format(booking.total_price).replace(",", " ") }} ₸</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

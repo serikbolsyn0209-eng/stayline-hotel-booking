@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ t.account_title }} — StayLine{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">{{ t.account_title }}</h1>
+        <p class="section-sub">{{ user.full_name }} • {{ user.email }} • {{ t.role_label }}: {{ user.role }}</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="/account" class="btn btn-sm {% if not status_filter %}btn-primary{% else %}btn-outline{% endif %}">{{ t.filter_all }}</a>
+        <a href="/account?status=confirmed" class="btn btn-sm {% if status_filter == 'confirmed' %}btn-primary{% else %}btn-outline{% endif %}">{{ t.filter_confirmed }}</a>
+        <a href="/account?status=completed" class="btn btn-sm {% if status_filter == 'completed' %}btn-primary{% else %}btn-outline{% endif %}">{{ t.filter_completed }}</a>
+        <a href="/account?status=cancelled" class="btn btn-sm {% if status_filter == 'cancelled' %}btn-primary{% else %}btn-outline{% endif %}">{{ t.filter_cancelled }}</a>
+      </div>
+    </div>
+
+    <h2 style="font-size:20px;color:var(--navy);margin-bottom:16px;">{{ t.my_bookings }}</h2>
+    {% if bookings %}
+      {% for b in bookings %}
+      <div class="card" style="padding:20px;margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+          <div>
+            <strong style="font-size:17px;color:var(--navy);">{{ t.booking_word }} {{ b.booking_code }}</strong>
+            <span style="font-size:13px;color:var(--muted);margin-left:10px;">{{ t.created_on }} {{ b.created_at.strftime("%d.%m.%Y %H:%M") }}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="status-pill status-{{ b.status }}">{{ loc_status(b.status) }}</span>
+            <a href="/bookings/{{ b.id }}/voucher" class="btn btn-outline btn-sm">{{ t.voucher_btn }}</a>
+            {% if b.status in ['pending', 'confirmed'] %}
+              <button type="button" class="btn btn-danger btn-sm" onclick="cancelBooking({{ b.id }})">{{ t.cancel_booking_btn }}</button>
+            {% endif %}
+          </div>
+        </div>
+        {% for item in b.items %}
+          <div style="font-size:14px;padding:6px 0;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;">
+            <span><strong>{{ loc(item.room, "title") if item.room else t.room_fallback }}</strong> (№{{ item.room.room_number if item.room else '-' }}) — {{ item.check_in }} → {{ item.check_out }} ({{ fmt_nights(item.nights) }}, {{ item.guests_count }} {{ t.guests_short }})</span>
+            <span>{{ "{:,.0f}".format(item.line_total).replace(",", " ") }} ₸</span>
+          </div>
+        {% endfor %}
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-weight:700;color:var(--navy);">
+          <span>{% if b.promo_code_used %}{{ t.promo_label }}: {{ b.promo_code_used }} (−{{ "{:,.0f}".format(b.discount_amount).replace(",", " ") }} ₸){% endif %}</span>
+          <span>{{ t.total_label }}: {{ "{:,.0f}".format(b.total_price).replace(",", " ") }} ₸</span>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state" style="margin-bottom:32px;">{{ t.empty_bookings }}</div>
+    {% endif %}
+
+    <h2 style="font-size:20px;color:var(--navy);margin:36px 0 16px;">{{ t.my_favorites }}</h2>
+    {% if favorites %}
+      <div class="grid-3">
+        {% for room in favorites %}
+        {% set r_title = loc(room, "title") %}
+        <article class="card">
+          <div class="room-card-img-wrap">
+            <img src="{{ room.image_url }}" alt="{{ r_title }}">
+            <span class="cat-badge">{{ loc(room.category, "name") if room.category else "" }}</span>
+          </div>
+          <div class="card-body">
+            <h3 style="font-size:16px;color:var(--navy);margin-bottom:8px;">{{ r_title }}</h3>
+            <div class="card-footer">
+              <div class="price-tag" style="font-size:16px;">{{ "{:,.0f}".format(room.price_per_night).replace(",", " ") }} ₸</div>
+              <a href="/rooms/{{ room.id }}" class="btn btn-primary btn-sm">{{ t.details }}</a>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">{{ t.empty_favorites }}</div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

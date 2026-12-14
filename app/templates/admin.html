@@ -1,0 +1,433 @@
+{% extends "base.html" %}
+{% block title %}{{ t.admin_title }} — StayLine{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container">
+    <h1 class="section-title" style="margin-bottom:20px;">{{ t.admin_title }}</h1>
+
+    <!-- KPI Analytics -->
+    <div class="grid-4" style="margin-bottom:32px;">
+      <div class="stat-card">
+        <div class="stat-label">{{ t.stat_rooms }}</div>
+        <div class="stat-value">{{ stats.total_rooms }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">{{ t.stat_bookings }}</div>
+        <div class="stat-value">{{ stats.total_bookings }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">{{ t.stat_users }}</div>
+        <div class="stat-value">{{ stats.total_users }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">{{ t.stat_revenue }}</div>
+        <div class="stat-value">{{ "{:,.0f}".format(stats.revenue).replace(",", " ") }} ₸</div>
+      </div>
+    </div>
+
+    <!-- Bookings Management -->
+    <div class="card" style="padding:24px;margin-bottom:28px;">
+      <h2 style="font-size:19px;color:var(--navy);margin-bottom:14px;">{{ t.admin_bookings }}</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ t.th_code }}</th>
+              <th>{{ t.th_guest }}</th>
+              <th>{{ t.th_rooms_dates }}</th>
+              <th>{{ t.th_total }}</th>
+              <th>{{ t.th_status }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in bookings %}
+            <tr>
+              <td><a href="/bookings/{{ b.id }}/voucher" style="font-weight:700;color:var(--accent);">{{ b.booking_code }}</a></td>
+              <td>{{ b.guest_name }}<br><small style="color:var(--muted);">{{ b.guest_email }}</small></td>
+              <td>
+                {% for i in b.items %}
+                  <div>{{ loc(i.room, "title") if i.room else '-' }} ({{ i.check_in }} → {{ i.check_out }})</div>
+                {% endfor %}
+              </td>
+              <td>{{ "{:,.0f}".format(b.total_price).replace(",", " ") }} ₸</td>
+              <td>
+                <select class="form-control" style="width:160px;" onchange="adminUpdateStatus({{ b.id }}, this.value)">
+                  {% for st in ['pending', 'confirmed', 'checked_in', 'completed', 'cancelled'] %}
+                    <option value="{{ st }}" {% if b.status == st %}selected{% endif %}>{{ loc_status(st) }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Add Room & Category -->
+    <div class="grid-2" style="margin-bottom:28px;">
+      <div class="card" style="padding:24px;">
+        <h2 style="font-size:19px;color:var(--navy);margin-bottom:14px;">{{ t.admin_add_room }}</h2>
+        <form id="admin-room-form">
+          <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+            <div class="field-group"><label>{{ t.room_number_label }}</label><input id="r_number" class="form-control" required></div>
+            <div class="field-group">
+              <label>{{ t.category_label }}</label>
+              <select id="r_category" class="form-control">
+                {% for c in categories %}<option value="{{ c.id }}">{{ loc(c, "name") }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-4" style="gap:10px;margin-bottom:12px;">
+            <div class="field-group"><label>{{ t.price_night_label }}</label><input id="r_price" type="number" class="form-control" required></div>
+            <div class="field-group"><label>{{ t.guests }}</label><input id="r_capacity" type="number" value="2" class="form-control" required></div>
+            <div class="field-group"><label>{{ t.area_sqm_label }}</label><input id="r_area" type="number" step="0.1" value="30" class="form-control" required></div>
+            <div class="field-group"><label>{{ t.floor_label }}</label><input id="r_floor" type="number" value="3" class="form-control" required></div>
+          </div>
+
+          <!-- RU | KZ | EN content tabs -->
+          <div class="lang-tabs-wrap" data-tabs-group="create-room">
+            <div class="lang-tabs-bar">
+              <span class="lang-tabs-hint">{{ t.lang_tabs_hint }}</span>
+              <div class="lang-tabs-btns">
+                <button type="button" class="lang-tab-btn active" data-lang-tab="ru">RU *</button>
+                <button type="button" class="lang-tab-btn" data-lang-tab="kz">KZ</button>
+                <button type="button" class="lang-tab-btn" data-lang-tab="en">EN</button>
+              </div>
+            </div>
+
+            <div class="lang-tab-pane active" data-lang-pane="ru">
+              <div class="field-group" style="margin-bottom:8px;"><label>{{ t.room_title_label }} (RU)</label><input id="r_title" class="form-control" required></div>
+              <div class="grid-2" style="gap:10px;margin-bottom:8px;">
+                <div class="field-group"><label>{{ t.bed_type_label }} (RU)</label><input id="r_bed" value="1 кровать King" class="form-control" required></div>
+                <div class="field-group"><label>{{ t.view_type_label }} (RU)</label><input id="r_view" value="Вид на город" class="form-control" required></div>
+              </div>
+              <div class="field-group"><label>{{ t.description_label }} (RU)</label><textarea id="r_desc" rows="2" class="form-control" required minlength="10"></textarea></div>
+            </div>
+
+            <div class="lang-tab-pane" data-lang-pane="kz">
+              <div class="field-group" style="margin-bottom:8px;"><label>{{ t.room_title_label }} (KZ)</label><input id="r_title_kz" class="form-control"></div>
+              <div class="grid-2" style="gap:10px;margin-bottom:8px;">
+                <div class="field-group"><label>{{ t.bed_type_label }} (KZ)</label><input id="r_bed_kz" class="form-control"></div>
+                <div class="field-group"><label>{{ t.view_type_label }} (KZ)</label><input id="r_view_kz" class="form-control"></div>
+              </div>
+              <div class="field-group"><label>{{ t.description_label }} (KZ)</label><textarea id="r_desc_kz" rows="2" class="form-control"></textarea></div>
+            </div>
+
+            <div class="lang-tab-pane" data-lang-pane="en">
+              <div class="field-group" style="margin-bottom:8px;"><label>{{ t.room_title_label }} (EN)</label><input id="r_title_en" class="form-control"></div>
+              <div class="grid-2" style="gap:10px;margin-bottom:8px;">
+                <div class="field-group"><label>{{ t.bed_type_label }} (EN)</label><input id="r_bed_en" class="form-control"></div>
+                <div class="field-group"><label>{{ t.view_type_label }} (EN)</label><input id="r_view_en" class="form-control"></div>
+              </div>
+              <div class="field-group"><label>{{ t.description_label }} (EN)</label><textarea id="r_desc_en" rows="2" class="form-control"></textarea></div>
+            </div>
+          </div>
+
+          <div class="field-group" style="margin-bottom:10px;">
+            <label>{{ t.amenities_csv_label }}</label>
+            <input id="r_amenities" value="Wi-Fi,Кондиционер,Завтрак" class="form-control">
+          </div>
+          <div class="grid-2" style="gap:10px;margin-bottom:14px;">
+            <div class="field-group">
+              <label>{{ t.image_upload_label }}</label>
+              <input id="r_image" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control">
+            </div>
+            <div class="field-group">
+              <label>{{ t.gallery_photos_label }}</label>
+              <input id="r_gallery" type="file" multiple accept=".jpg,.jpeg,.png,.webp" class="form-control">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">{{ t.create_room_btn }}</button>
+        </form>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:24px;">
+        <div class="card" style="padding:24px;">
+          <h2 style="font-size:19px;color:var(--navy);margin-bottom:14px;">{{ t.admin_new_category }}</h2>
+          <form id="admin-cat-form">
+            <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+              <div class="field-group"><label>{{ t.room_title_label }} (RU)</label><input id="c_name" class="form-control" required></div>
+              <div class="field-group"><label>{{ t.slug_label }}</label><input id="c_slug" class="form-control" required placeholder="penthouse"></div>
+            </div>
+            <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+              <div class="field-group"><label>{{ t.room_title_label }} (KZ)</label><input id="c_name_kz" class="form-control"></div>
+              <div class="field-group"><label>{{ t.room_title_label }} (EN)</label><input id="c_name_en" class="form-control"></div>
+            </div>
+            <div class="field-group" style="margin-bottom:12px;"><label>{{ t.description_label }}</label><input id="c_desc" class="form-control"></div>
+            <button type="submit" class="btn btn-outline">{{ t.add_category_btn }}</button>
+          </form>
+        </div>
+
+        <div class="card" style="padding:24px;">
+          <h2 style="font-size:19px;color:var(--navy);margin-bottom:14px;">{{ t.admin_create_promo }}</h2>
+          <form id="admin-promo-form">
+            <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+              <div class="field-group"><label>{{ t.code_label }}</label><input id="p_code" class="form-control" required placeholder="WINTER25"></div>
+              <div class="field-group"><label>{{ t.discount_pct_label }}</label><input id="p_percent" type="number" class="form-control" required value="15"></div>
+            </div>
+            <div class="grid-3" style="gap:10px;margin-bottom:10px;">
+              <div class="field-group"><label>{{ t.min_order_label }}</label><input id="p_min" type="number" class="form-control" value="30000"></div>
+              <div class="field-group"><label>{{ t.valid_until_label }}</label><input id="p_valid" type="date" class="form-control" required value="2027-12-31"></div>
+              <div class="field-group"><label>{{ t.max_uses_label }}</label><input id="p_max" type="number" class="form-control" value="100"></div>
+            </div>
+            <div class="field-group" style="margin-bottom:10px;"><label>{{ t.promo_desc_ru }}</label><input id="p_desc" class="form-control"></div>
+            <div class="grid-2" style="gap:10px;margin-bottom:12px;">
+              <div class="field-group"><label>{{ t.promo_desc_kz }}</label><input id="p_desc_kz" class="form-control"></div>
+              <div class="field-group"><label>{{ t.promo_desc_en }}</label><input id="p_desc_en" class="form-control"></div>
+            </div>
+            <button type="submit" class="btn btn-accent">{{ t.create_promo_btn }}</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rooms List with Edit & Delete -->
+    <div class="card" style="padding:24px;margin-bottom:28px;">
+      <h2 style="font-size:19px;color:var(--navy);margin-bottom:14px;">{{ t.admin_rooms_catalog }} ({{ rooms|length }})</h2>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>№</th><th>{{ t.th_title }}</th><th>{{ t.th_category }}</th><th>{{ t.th_price_night }}</th><th>{{ t.th_status }}</th><th>{{ t.th_rating }}</th><th>{{ t.th_actions }}</th></tr>
+          </thead>
+          <tbody>
+            {% for r in rooms %}
+            <tr>
+              <td>{{ r.room_number }}</td>
+              <td><a href="/rooms/{{ r.id }}" style="font-weight:600;">{{ loc(r, "title") }}</a><br><small style="color:var(--muted);">{{ r.all_images|length }} {{ t.photos_count_unit }}</small></td>
+              <td>{{ loc(r.category, "name") if r.category else '-' }}</td>
+              <td>{{ "{:,.0f}".format(r.price_per_night).replace(",", " ") }} ₸</td>
+              <td>
+                {% if r.is_available %}
+                  <span class="status-pill status-confirmed">{{ t.status_available }}</span>
+                {% else %}
+                  <span class="status-pill status-cancelled">{{ t.status_hidden }}</span>
+                {% endif %}
+              </td>
+              <td>{{ "%.1f"|format(r.average_rating) }} ({{ r.reviews_count }})</td>
+              <td>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline btn-sm" onclick="openEditRoomModal({{ r.id }})">{{ t.edit_btn }}</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="adminDeleteRoom({{ r.id }})">{{ t.delete_btn }}</button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Promos & Reviews Moderation -->
+    <div class="grid-2">
+      <div class="card" style="padding:24px;">
+        <h2 style="font-size:19px;color:var(--navy);margin-bottom:14px;">{{ t.admin_promos }}</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ t.th_code }}</th>
+                <th>{{ t.discount_label }}</th>
+                <th>{{ t.th_uses }}</th>
+                <th>{{ t.th_status }}</th>
+                <th>{{ t.th_actions }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in promos %}
+              <tr>
+                <td>
+                  <strong>{{ p.code }}</strong><br>
+                  <small style="color:var(--muted);">{{ p.valid_until.strftime("%d.%m.%Y") }} · ≥ {{ "{:,.0f}".format(p.min_order_amount).replace(",", " ") }} ₸</small>
+                </td>
+                <td>{{ "%.0f"|format(p.discount_percent) }}%</td>
+                <td>{{ p.current_uses }}/{{ p.max_uses }}</td>
+                <td>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="adminTogglePromo({{ p.id }})">
+                    {% if p.is_active %}{{ t.promo_active }}{% else %}{{ t.promo_disabled }}{% endif %}
+                  </button>
+                </td>
+                <td>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-xs" onclick="openEditPromoModal({{ p.id }})">{{ t.edit_btn }}</button>
+                    <button type="button" class="btn btn-danger btn-xs" onclick="adminDeletePromo({{ p.id }})">{{ t.delete_btn }}</button>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="padding:24px;">
+        <h2 style="font-size:19px;color:var(--navy);margin-bottom:14px;">{{ t.admin_reviews_mod }}</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>{{ t.th_author }}</th><th>{{ t.th_room }}</th><th>{{ t.th_rating }}</th><th></th></tr></thead>
+            <tbody>
+              {% for rev in reviews %}
+              <tr>
+                <td>{{ rev.user.full_name if rev.user else t.th_guest }}</td>
+                <td>{{ loc(rev.room, "title") if rev.room else '-' }}<br><small style="color:var(--muted);">{{ rev.comment[:55] }}</small></td>
+                <td>{{ rev.rating }}/5</td>
+                <td><button type="button" class="btn btn-danger btn-sm" onclick="adminDeleteReview({{ rev.id }})">{{ t.delete_btn }}</button></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Edit Room Modal (Admin) with RU | KZ | EN tabs -->
+<div class="modal-backdrop" id="edit-room-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="edit-room-title">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-header">
+      <h3 id="edit-room-title">{{ t.edit_room_title }}</h3>
+      <button type="button" class="modal-close" onclick="closeModal('edit-room-modal')" aria-label="Close">&times;</button>
+    </div>
+    <form id="admin-edit-room-form">
+      <input type="hidden" id="er_id">
+
+      <div class="grid-2" style="gap:12px;margin-bottom:10px;">
+        <div class="field-group"><label>{{ t.room_number_label }}</label><input id="er_number" class="form-control" required></div>
+        <div class="field-group">
+          <label>{{ t.category_label }}</label>
+          <select id="er_category" class="form-control">
+            {% for c in categories %}<option value="{{ c.id }}">{{ loc(c, "name") }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-4" style="gap:12px;margin-bottom:12px;">
+        <div class="field-group"><label>{{ t.price_night_label }}</label><input id="er_price" type="number" step="0.01" class="form-control" required></div>
+        <div class="field-group"><label>{{ t.guests }}</label><input id="er_capacity" type="number" min="1" max="12" class="form-control" required></div>
+        <div class="field-group"><label>{{ t.area_sqm_label }}</label><input id="er_area" type="number" step="0.1" class="form-control" required></div>
+        <div class="field-group"><label>{{ t.floor_label }}</label><input id="er_floor" type="number" min="1" class="form-control" required></div>
+      </div>
+
+      <!-- RU | KZ | EN translation tabs -->
+      <div class="lang-tabs-wrap" data-tabs-group="edit-room">
+        <div class="lang-tabs-bar">
+          <span class="lang-tabs-hint">{{ t.lang_tabs_hint }}</span>
+          <div class="lang-tabs-btns">
+            <button type="button" class="lang-tab-btn active" data-lang-tab="ru">RU *</button>
+            <button type="button" class="lang-tab-btn" data-lang-tab="kz">KZ</button>
+            <button type="button" class="lang-tab-btn" data-lang-tab="en">EN</button>
+          </div>
+        </div>
+
+        <div class="lang-tab-pane active" data-lang-pane="ru">
+          <div class="field-group" style="margin-bottom:8px;"><label>{{ t.room_title_label }} (RU)</label><input id="er_title" class="form-control" required minlength="3"></div>
+          <div class="grid-2" style="gap:12px;margin-bottom:8px;">
+            <div class="field-group"><label>{{ t.bed_type_label }} (RU)</label><input id="er_bed" class="form-control" required></div>
+            <div class="field-group"><label>{{ t.view_type_label }} (RU)</label><input id="er_view" class="form-control" required></div>
+          </div>
+          <div class="field-group"><label>{{ t.description_label }} (RU)</label><textarea id="er_desc" rows="3" class="form-control" required minlength="10"></textarea></div>
+        </div>
+
+        <div class="lang-tab-pane" data-lang-pane="kz">
+          <div class="field-group" style="margin-bottom:8px;"><label>{{ t.room_title_label }} (KZ)</label><input id="er_title_kz" class="form-control"></div>
+          <div class="grid-2" style="gap:12px;margin-bottom:8px;">
+            <div class="field-group"><label>{{ t.bed_type_label }} (KZ)</label><input id="er_bed_kz" class="form-control"></div>
+            <div class="field-group"><label>{{ t.view_type_label }} (KZ)</label><input id="er_view_kz" class="form-control"></div>
+          </div>
+          <div class="field-group"><label>{{ t.description_label }} (KZ)</label><textarea id="er_desc_kz" rows="3" class="form-control"></textarea></div>
+        </div>
+
+        <div class="lang-tab-pane" data-lang-pane="en">
+          <div class="field-group" style="margin-bottom:8px;"><label>{{ t.room_title_label }} (EN)</label><input id="er_title_en" class="form-control"></div>
+          <div class="grid-2" style="gap:12px;margin-bottom:8px;">
+            <div class="field-group"><label>{{ t.bed_type_label }} (EN)</label><input id="er_bed_en" class="form-control"></div>
+            <div class="field-group"><label>{{ t.view_type_label }} (EN)</label><input id="er_view_en" class="form-control"></div>
+          </div>
+          <div class="field-group"><label>{{ t.description_label }} (EN)</label><textarea id="er_desc_en" rows="3" class="form-control"></textarea></div>
+        </div>
+      </div>
+
+      <div class="field-group" style="margin-bottom:10px;">
+        <label>{{ t.amenities_csv_label }}</label>
+        <input id="er_amenities" class="form-control">
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;cursor:pointer;">
+          <input type="checkbox" id="er_available"> {{ t.available_in_catalog }}
+        </label>
+      </div>
+
+      <!-- Full Room Photo Gallery Manager -->
+      <div class="admin-gallery-box">
+        <div class="admin-gallery-head">
+          <div>
+            <strong>{{ t.admin_gallery_title }}</strong>
+            <div style="font-size:12px;color:var(--muted);">{{ t.admin_gallery_hint }}</div>
+          </div>
+        </div>
+        <div id="er_gallery_grid" class="admin-gallery-grid"></div>
+        <div class="admin-gallery-upload-row">
+          <input id="er_gallery_files" type="file" multiple accept=".jpg,.jpeg,.png,.webp" class="form-control">
+          <button type="button" class="btn btn-accent btn-sm" onclick="adminUploadGalleryPhotos()">{{ t.upload_gallery_btn }}</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('edit-room-modal')">{{ t.cancel_btn }}</button>
+        <button type="submit" class="btn btn-primary btn-sm">{{ t.save_changes }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Promo Modal (Admin) -->
+<div class="modal-backdrop" id="edit-promo-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="edit-promo-title">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h3 id="edit-promo-title">{{ t.edit_promo_title }}</h3>
+      <button type="button" class="modal-close" onclick="closeModal('edit-promo-modal')" aria-label="Close">&times;</button>
+    </div>
+    <form id="admin-edit-promo-form">
+      <input type="hidden" id="ep_id">
+
+      <div class="grid-2" style="gap:12px;margin-bottom:10px;">
+        <div class="field-group"><label>{{ t.code_label }}</label><input id="ep_code" class="form-control" required minlength="3" maxlength="40"></div>
+        <div class="field-group"><label>{{ t.discount_pct_label }}</label><input id="ep_percent" type="number" step="0.1" min="1" max="80" class="form-control" required></div>
+      </div>
+
+      <div class="grid-3" style="gap:12px;margin-bottom:12px;">
+        <div class="field-group"><label>{{ t.min_order_label }}</label><input id="ep_min" type="number" step="100" min="0" class="form-control" required></div>
+        <div class="field-group"><label>{{ t.valid_until_label }}</label><input id="ep_valid" type="date" class="form-control" required></div>
+        <div class="field-group"><label>{{ t.max_uses_label }}</label><input id="ep_max" type="number" min="1" max="100000" class="form-control" required></div>
+      </div>
+
+      <div class="field-group" style="margin-bottom:10px;">
+        <label>{{ t.promo_desc_ru }}</label>
+        <input id="ep_desc" class="form-control" maxlength="200">
+      </div>
+      <div class="field-group" style="margin-bottom:10px;">
+        <label>{{ t.promo_desc_kz }}</label>
+        <input id="ep_desc_kz" class="form-control" maxlength="200">
+      </div>
+      <div class="field-group" style="margin-bottom:14px;">
+        <label>{{ t.promo_desc_en }}</label>
+        <input id="ep_desc_en" class="form-control" maxlength="200">
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <label style="display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;cursor:pointer;">
+          <input type="checkbox" id="ep_active"> {{ t.promo_active_checkbox }}
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('edit-promo-modal')">{{ t.cancel_btn }}</button>
+        <button type="submit" class="btn btn-primary btn-sm">{{ t.save_changes }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

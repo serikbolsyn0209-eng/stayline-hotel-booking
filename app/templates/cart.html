@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ t.cart_title }} — StayLine{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container">
+    <h1 class="section-title" style="margin-bottom:24px;">{{ t.cart_title }}</h1>
+
+    {% if cart_lines %}
+    <div class="detail-grid">
+      <div>
+        {% for line in cart_lines %}
+        {% set r_title = loc(line.item.room, "title") %}
+        <div class="card" style="margin-bottom:16px;flex-direction:row;align-items:stretch;">
+          <img src="{{ line.item.room.image_url }}" alt="{{ r_title }}" style="width:200px;object-fit:cover;">
+          <div class="card-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <h3 style="font-size:18px;color:var(--navy);">{{ r_title }}</h3>
+                <div style="font-size:13px;color:var(--muted);">
+                  {{ t.dates_label }}: <strong>{{ line.item.check_in }}</strong> — <strong>{{ line.item.check_out }}</strong> ({{ fmt_nights(line.nights) }}) • {{ t.guests_colon }} {{ line.item.guests_count }}
+                </div>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" onclick="removeCartItem({{ line.item.id }})">{{ t.delete_btn }}</button>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-top:8px;">
+              {% if line.item.include_breakfast %}{{ t.breakfast_included }} • {% endif %}
+              {% if line.item.include_transfer %}{{ t.transfer_short }} • {% endif %}
+              {% if line.item.include_late_checkout %}{{ t.late_checkout_short }} • {% endif %}
+              {{ t.extras_colon }} {{ "{:,.0f}".format(line.extras).replace(",", " ") }} ₸
+            </div>
+            <div style="margin-top:auto;padding-top:12px;font-weight:700;font-size:17px;color:var(--navy);">
+              {{ "{:,.0f}".format(line.line_total).replace(",", " ") }} ₸
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <aside class="booking-widget">
+        <h2 style="font-size:20px;color:var(--navy);margin-bottom:16px;">{{ t.checkout_title }}</h2>
+
+        <div class="field-group" style="margin-bottom:14px;">
+          <label>{{ t.promo_label }}</label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="promo_code_input" class="form-control" placeholder="WELCOME10">
+            <button type="button" class="btn btn-outline" onclick="applyPromoCode()">{{ t.apply_promo }}</button>
+          </div>
+          <div id="promo-message" style="font-size:12px;margin-top:6px;"></div>
+        </div>
+
+        <div class="price-breakdown">
+          <div class="price-row">
+            <span>{{ t.subtotal_label }}</span>
+            <span id="cart-subtotal-val" data-subtotal="{{ subtotal }}">{{ "{:,.0f}".format(subtotal).replace(",", " ") }} ₸</span>
+          </div>
+          <div class="price-row" id="cart-discount-row" style="display:none;color:var(--success);">
+            <span>{{ t.promo_discount_label }}</span>
+            <span id="cart-discount-val">0 ₸</span>
+          </div>
+          <div class="price-row total">
+            <span>{{ t.to_pay_label }}</span>
+            <span id="cart-final-total">{{ "{:,.0f}".format(subtotal).replace(",", " ") }} ₸</span>
+          </div>
+        </div>
+
+        <div id="checkout-error" class="alert alert-danger" style="display:none;"></div>
+
+        <form id="checkout-form">
+          <input type="hidden" id="checkout_promo_hidden" value="">
+          <div class="field-group" style="margin-bottom:12px;">
+            <label>{{ t.guest_fullname }}</label>
+            <input type="text" id="guest_name" class="form-control" value="{{ user.full_name }}" required>
+          </div>
+          <div class="field-group" style="margin-bottom:12px;">
+            <label>{{ t.guest_email_voucher }}</label>
+            <input type="email" id="guest_email" class="form-control" value="{{ user.email }}" required>
+          </div>
+          <div class="field-group" style="margin-bottom:12px;">
+            <label>{{ t.phone_label }}</label>
+            <input type="text" id="guest_phone" class="form-control" value="{{ user.phone or '+7 ' }}" required>
+          </div>
+          <div class="field-group" style="margin-bottom:16px;">
+            <label>{{ t.special_requests }}</label>
+            <textarea id="special_requests" class="form-control" rows="2" placeholder="{{ t.special_requests_ph }}"></textarea>
+          </div>
+          <button type="submit" class="btn btn-accent" style="width:100%;">{{ t.confirm_booking }}</button>
+        </form>
+      </aside>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3 style="color:var(--navy);margin-bottom:8px;">{{ t.cart_empty_title }}</h3>
+      <p style="margin-bottom:18px;">{{ t.cart_empty_sub }}</p>
+      <a href="/rooms" class="btn btn-primary">{{ t.view_all }}</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

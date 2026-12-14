@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}{{ t.catalog_title }} — StayLine{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">{{ t.catalog_title }}</h1>
+        <p class="section-sub">{{ t.found_rooms }}: {{ total }}</p>
+      </div>
+    </div>
+
+    {% if date_error %}
+      <div class="alert alert-danger">{{ date_error }}</div>
+    {% endif %}
+
+    <div class="catalog-layout">
+      <aside class="filter-panel">
+        <h3 style="font-size:16px;margin-bottom:16px;color:var(--navy);">{{ t.filters }}</h3>
+        <form action="/rooms" method="get">
+          <div class="field-group">
+            <label>{{ t.search_label }}</label>
+            <input type="text" name="search" class="form-control" value="{{ filters.search }}" placeholder="{{ t.search_short_ph }}">
+          </div>
+          <div class="field-group">
+            <label>{{ t.category_label }}</label>
+            <select name="category_id" class="form-control">
+              <option value="">{{ t.all_categories }}</option>
+              {% for c in categories %}
+                <option value="{{ c.id }}" {% if filters.category_id == c.id %}selected{% endif %}>{{ loc(c, "name") }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field-group">
+            <label>{{ t.check_in }}</label>
+            <input type="date" name="check_in" class="form-control" min="{{ today }}" value="{{ filters.check_in }}">
+          </div>
+          <div class="field-group">
+            <label>{{ t.check_out }}</label>
+            <input type="date" name="check_out" class="form-control" min="{{ tomorrow }}" value="{{ filters.check_out }}">
+          </div>
+          <div class="field-group">
+            <label>{{ t.guests }}</label>
+            <input type="number" name="guests" class="form-control" min="1" max="12" value="{{ filters.guests }}">
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field-group">
+              <label>{{ t.price_from }}</label>
+              <input type="number" name="min_price" class="form-control" value="{{ filters.min_price }}" placeholder="0">
+            </div>
+            <div class="field-group">
+              <label>{{ t.price_to }}</label>
+              <input type="number" name="max_price" class="form-control" value="{{ filters.max_price }}" placeholder="150000">
+            </div>
+          </div>
+          <div class="field-group">
+            <label>{{ t.amenity_label }}</label>
+            <select name="amenity" class="form-control">
+              <option value="">{{ t.any_option }}</option>
+              {% for am in amenity_options %}
+                <option value="{{ am }}" {% if filters.amenity == am %}selected{% endif %}>{{ loc_amenity(am) }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field-group">
+            <label>{{ t.sort_by }}</label>
+            <select name="sort_by" class="form-control">
+              <option value="newest" {% if filters.sort_by == 'newest' %}selected{% endif %}>{{ t.sort_newest }}</option>
+              <option value="price_asc" {% if filters.sort_by == 'price_asc' %}selected{% endif %}>{{ t.sort_price_asc }}</option>
+              <option value="price_desc" {% if filters.sort_by == 'price_desc' %}selected{% endif %}>{{ t.sort_price_desc }}</option>
+              <option value="rating" {% if filters.sort_by == 'rating' %}selected{% endif %}>{{ t.sort_rating }}</option>
+              <option value="capacity" {% if filters.sort_by == 'capacity' %}selected{% endif %}>{{ t.sort_capacity }}</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:16px;">
+            <button type="submit" class="btn btn-primary" style="flex:1;">{{ t.apply_filters }}</button>
+            <a href="/rooms" class="btn btn-outline">{{ t.reset_filters }}</a>
+          </div>
+        </form>
+      </aside>
+
+      <div>
+        {% if rooms %}
+        <div class="grid-2">
+          {% for room in rooms %}
+          {% set r_title = loc(room, "title") %}
+          {% set r_desc = loc(room, "description") %}
+          <article class="card">
+            {% set card_imgs = room.all_images %}
+            <div class="room-card-img-wrap" data-card-images='{{ card_imgs | tojson }}' data-card-index="0">
+              <img src="{{ card_imgs[0] if card_imgs else room.image_url }}" alt="{{ r_title }}" class="card-slide-img">
+              <span class="cat-badge">{{ loc(room.category, "name") if room.category else "" }}</span>
+              {% if card_imgs|length > 1 %}
+              <button type="button" class="card-nav card-prev" onclick="shiftCardSlide(event, this, -1)" aria-label="Previous">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <button type="button" class="card-nav card-next" onclick="shiftCardSlide(event, this, 1)" aria-label="Next">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <div class="card-dots">
+                {% for _ in card_imgs %}
+                  <span class="card-dot {% if loop.first %}active{% endif %}"></span>
+                {% endfor %}
+              </div>
+              {% endif %}
+              <button type="button" class="fav-btn {% if room.id in favorite_ids %}is-fav{% endif %}" onclick="toggleFavorite({{ room.id }}, this)" title="{{ t.favorites_tooltip }}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+              </button>
+            </div>
+            <div class="card-body">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 style="font-size:18px;color:var(--navy);"><a href="/rooms/{{ room.id }}">{{ r_title }}</a></h3>
+                <span style="font-size:12px;color:var(--muted);">№{{ room.room_number }}</span>
+              </div>
+              <div class="room-meta">
+                <span>{{ tr("up_to_guests", n=room.capacity) }}</span>
+                <span>{{ room.area_sqm }} {{ t.sqm_unit }}</span>
+                <span>{{ t.floor_label }} {{ room.floor }}</span>
+                <span>★ {{ "%.1f"|format(room.average_rating) }}</span>
+              </div>
+              <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">{{ r_desc[:120] }}...</p>
+              <div class="card-footer">
+                <div class="price-tag">{{ "{:,.0f}".format(room.price_per_night).replace(",", " ") }} ₸ <small>/ {{ t.per_night }}</small></div>
+                <a href="/rooms/{{ room.id }}" class="btn btn-primary btn-sm">{{ t.details }}</a>
+              </div>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+
+        {% if pages > 1 %}
+        <div class="pagination">
+          {% for p in range(1, pages + 1) %}
+            <a href="/rooms?page={{ p }}&search={{ filters.search }}&category_id={{ filters.category_id or '' }}&min_price={{ filters.min_price }}&max_price={{ filters.max_price }}&guests={{ filters.guests }}&amenity={{ filters.amenity }}&check_in={{ filters.check_in }}&check_out={{ filters.check_out }}&sort_by={{ filters.sort_by }}" class="{% if p == page %}active{% endif %}">{{ p }}</a>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="empty-state">
+          <h3 style="color:var(--navy);margin-bottom:8px;">{{ t.empty_catalog }}</h3>
+          <p style="margin-bottom:16px;">{{ t.empty_catalog_hint }}</p>
+          <a href="/rooms" class="btn btn-outline">{{ t.reset_filters }}</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
